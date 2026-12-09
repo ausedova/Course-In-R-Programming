@@ -1,0 +1,227 @@
+---
+title: "Correlations and Regressions"
+author: "Artem Urlapov Sedova"
+date: "2026-12-01"
+output: html_document
+---
+
+In today's class, we are going to see correlations (Pearson and Spearman methods) and regressions (linear, stepwise, and logistic).
+
+We will be using data on the 50 states in the USA:
+
+```{r}
+
+library(readr)
+
+StateData <- read_delim("C:/Users/artem/Desktop/R/stateData.csv", show_col_types = FALSE)
+
+StateData <- as.data.frame(StateData)
+
+```
+
+Renaming the first column for convenience:
+
+```{r}
+
+library(tidyverse)
+
+StateData <- StateData |> 
+  rename(state.name = `...1`)
+
+```
+
+
+### CORRELATIONS
+
+We can only analyse correlations for numerical variables:
+
+```{r}
+
+NumericalStateData <- StateData |> 
+  select(where(is.numeric))
+
+```
+
+
+Remember that R does not distinguish numerical from categorical variables perfectly.
+
+We see that `state.region` is a categorical variable.
+
+We will remove it now (but will come back to it later for logistic regression).
+
+```{r}
+
+FilteredStateData <- NumericalStateData |> 
+  select(-state.region)
+
+```
+
+
+Testing for correlation is now straightforward. Remember that:
+
+# Correlations are in the range of [-1, 1] .
+
+# Pearson method captures linear relationships between variables only. THIS IS THE DEFAULT METHOD IN R.
+
+#Spearman method captures both linear and non-linear relationships. THIS METHOD NEEDS TO BE SPECIFIED.
+
+
+Let us see the correlations between two given variables:
+
+```{r}
+
+#Pearson as the default method in R
+
+cor(FilteredStateData$income, FilteredStateData$life.exp)
+
+```
+
+```{r}
+
+#Spearman method
+
+cor(FilteredStateData$income, FilteredStateData$life.exp, method = "spearman")
+
+```
+
+```{r}
+
+#Kendall method - similar to Spearman but more robust for small samples
+
+cor(FilteredStateData$income, FilteredStateData$life.exp, method = "kendall")
+
+```
+
+Let us now turn to the correlation matrix (Pearson method):
+
+```{r}
+
+StateDataPearsonCorrelations <- cor(FilteredStateData)
+
+StateDataPearsonCorrelations
+
+```
+
+
+And the correlation matrix using Spearman method:
+
+```{r}
+
+StateDataSpearmanCorrelations <- cor(FilteredStateData, method = "spearman")
+
+StateDataSpearmanCorrelations
+
+```
+
+
+Finally, we can visualize these results:
+
+```{r}
+
+library(corrplot)
+
+corrplot(StateDataPearsonCorrelations, method = "color", order = "hclust")
+
+```
+
+
+### REGRESSIONS
+
+We will be using "NumericalStateData" subdataframe.
+
+# Simple Linear Regression
+
+```{r}
+
+library(stats)
+
+SimpleRegression <- lm(life.exp ~ illiteracy, data = NumericalStateData)
+
+summary(SimpleRegression)
+
+```
+
+# Multiple Linear Regression
+
+```{r}
+
+MultipleRegression <- lm(life.exp ~ illiteracy + income + highSchoolGrad, data = NumericalStateData)
+
+summary(MultipleRegression)
+
+```
+
+# Stepwise Regression
+
+We perform forward regression and backward regression in one step, and we keep the most relevant variables only.
+
+```{r}
+
+library(MASS)
+
+FullRegression <- lm(life.exp ~ ., data = NumericalStateData)
+
+StepwiseRegression <- stepAIC(FullRegression, direction = "both", 
+                      trace = FALSE)
+
+summary(StepwiseRegression)
+
+```
+
+# Logistic Regression
+
+We use the logistic regression for CATEGORICAL VARIABLES.
+
+This is the case of `state.area` with `state.area == c(1:4)`:
+
+```{r}
+
+MultinomialLogisticRegression <-
+  polr(as.factor(state.region) ~ illiteracy, 
+                      data = NumericalStateData, Hess = TRUE)
+
+summary(MultinomialLogisticRegression)
+
+```
+
+### LINEAR MODEL ASSUMPTIONS VERIFICATION
+
+# Residuals normality (Gaussian distribution)
+
+```{r}
+
+library(stats)
+
+shapiro.test(StepwiseRegression$residuals)
+
+```
+
+#Homoscedasticity
+
+```{r}
+
+library(lmtest)
+
+bptest(StepwiseRegression)
+
+```
+
+#Linearity
+
+```{r}
+
+resettest(StepwiseRegression)
+
+```
+
+#No multicollinearity
+
+```{r}
+
+library(car)
+
+vif(StepwiseRegression)
+
+#Values inferior to 5 typically indicate that there is no multicollinearity
+
+```
